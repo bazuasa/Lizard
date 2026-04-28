@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Launcher - React SPA</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#050505',
+                        panel: 'rgba(20, 20, 25, 0.75)',
+                        neon: '#39FF14',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'download-pulse': 'download-pulse 2s infinite',
+                    },
+                    keyframes: {
+                        'download-pulse': {
+                            '0%, 100%': { opacity: '1' },
+                            '50%': { opacity: '.6' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { background-color: #050505; color: white; overflow: hidden; }
+        
+        .app-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+            background-size: cover;
+            background-position: center;
+            filter: blur(50px) brightness(0.25);
+            transition: background-image 0.5s ease-in-out;
+        }
+
+        .glass-panel {
+            background: rgba(15, 15, 20, 0.85);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.5);
+        }
+        
+        .neon-text { color: #39FF14; text-shadow: 0 0 12px rgba(57, 255, 20, 0.5); }
+        .neon-glow { box-shadow: 0 0 20px rgba(57, 255, 20, 0.3); }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #39FF14; }
+        
+        /* New Animated Download Bar */
+        .download-track {
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 100px;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .download-fill {
+            background: linear-gradient(90deg, #114d05 0%, #39FF14 100%);
+            box-shadow: 0 0 20px rgba(57, 255, 20, 0.6), inset 0 0 10px rgba(255,255,255,0.4);
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .download-fill::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transform: translateX(-100%);
+            animation: shimmer 1.5s infinite;
+        }
+
+        @keyframes shimmer {
+            100% { transform: translateX(100%); }
+        }
+
+        .grid-card {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 12px;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+        
+        .grid-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(57, 255, 20, 0.8);
+            box-shadow: 0 10px 25px rgba(57, 255, 20, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+        }
+    </style>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="h-screen w-screen selection:bg-neon selection:text-black font-sans">
+    <div id="root" class="h-full w-full"></div>
+    
+    <script type="text/babel">
+const { useState, useEffect, useMemo } = React;
+
+// --- Database using LOCAL paths from previously generated AI Images to bypass network blocks ---
+const gamesDatabase = [
+    {
+        id: 'forza',
+        title: 'FORZA HORIZON 4',
+        cover: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/banner_img_1777416979876.png',
+        banner: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/banner_img_1777416979876.png',
+        price: 'R$ 249,00',
+        category: 'Corrida',
+        status: 'DESTAQUE'
+    },
+    {
+        id: 'crimson',
+        title: 'CRIMSON DESERT',
+        cover: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_1_img_1777416994634.png',
+        banner: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_1_img_1777416994634.png',
+        price: 'R$ 349,99',
+        category: 'RPG',
+        status: 'LANÇAMENTO'
+    },
+    {
+        id: 'dbd',
+        title: 'DEAD BY DAYLIGHT',
+        cover: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_2_img_1777417017374.png',
+        banner: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_2_img_1777417017374.png',
+        price: 'R$ 69,99',
+        category: 'Terror',
+        status: 'EM PROMOÇÃO'
+    },
+    {
+        id: 'arc',
+        title: 'ARC RAIDERS',
+        cover: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_3_img_1777417055560.png',
+        banner: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_3_img_1777417055560.png',
+        price: 'R$ 171,80',
+        category: 'Tiro',
+        status: 'ACESSO ANTECIPADO'
+    },
+    {
+        id: 'gta',
+        title: 'GRAND THEFT AUTO V',
+        cover: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_4_img_1777417074139.png',
+        banner: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_4_img_1777417074139.png',
+        price: 'R$ 149,90',
+        category: 'Ação',
+        status: 'ATUALIZADO'
+    },
+    {
+        id: 're',
+        title: 'RESIDENT EVIL VILLAGE',
+        cover: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_2_img_1777417017374.png',
+        banner: '../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/cover_2_img_1777417017374.png',
+        price: 'R$ 339,90',
+        category: 'Sobrevivência',
+        status: 'PRÉ-VENDA'
+    }
+];
+
+const Header = ({ searchQuery, setSearchQuery, setCurrentView }) => (
+    <header className="flex justify-between items-center px-8 py-5 border-b border-white/5 bg-black/60 backdrop-blur-xl z-20 shadow-lg">
+        <div 
+            className="flex items-center gap-3 font-display text-2xl font-bold cursor-pointer group"
+            onClick={() => setCurrentView('home')}
+        >
+            <i className="fa-solid fa-dragon neon-text group-hover:scale-110 transition-transform duration-300"></i>
+            <span className="neon-text border-b-2 border-neon pb-1 tracking-wider">INÍCIO</span>
+        </div>
+        <nav className="flex gap-10 font-display font-bold text-sm tracking-widest text-gray-300">
+            <a href="#" className="hover:text-neon transition-colors">COMUNIDADE</a>
+            <a href="#" className="hover:text-neon transition-colors">SOBRE</a>
+            <a href="#" className="hover:text-neon transition-colors">SUPORTE</a>
+        </nav>
+        <div className="flex items-center gap-6">
+            <div className="flex items-center gap-3 bg-white/5 px-5 py-2.5 rounded-full border border-white/10 hover:border-neon/50 focus-within:border-neon focus-within:shadow-[0_0_15px_rgba(57,255,20,0.2)] transition-all">
+                <input 
+                    type="text" 
+                    placeholder="PESQUISAR" 
+                    className="bg-transparent text-white font-display font-bold text-sm outline-none placeholder:text-gray-500 w-32 focus:w-56 transition-all"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <i className="fa-solid fa-magnifying-glass text-neon"></i>
+            </div>
+            <div className="flex items-center gap-4 font-display font-bold cursor-pointer group">
+                <span className="text-gray-300 group-hover:text-white transition-colors">PERFIL</span>
+                <div className="w-12 h-12 rounded-full border-2 border-neon neon-glow overflow-hidden">
+                    <img src="../../brain/4315d731-9b5f-4282-8d81-31cd5e20536a/avatar_img_1777416827585.png" alt="Avatar" className="w-full h-full object-cover group-hover:scale-110 transition-transform" />
+                </div>
+            </div>
+        </div>
+    </header>
+);
+
+const Sidebar = ({ library, onSelectGame, selectedGame, currentView, setCurrentView }) => {
+    const libraryGames = library.map(id => gamesDatabase.find(g => g.id === id)).filter(Boolean);
+
+    return (
+        <aside className="glass-panel p-6 flex flex-col gap-8 overflow-y-auto h-full rounded-2xl">
+            <div>
+                <h2 className="neon-text font-display text-sm font-bold tracking-[0.2em] mb-6">MENU PRINCIPAL</h2>
+                <ul className="flex flex-col gap-2 font-medium text-gray-400">
+                    <li 
+                        className={`flex items-center gap-4 cursor-pointer p-3 rounded-xl transition-all ${currentView === 'catalog' ? 'bg-neon/10 text-neon shadow-[inset_3px_0_0_#39FF14]' : 'hover:bg-white/5 hover:text-white'}`}
+                        onClick={() => setCurrentView('catalog')}
+                    >
+                        <i className="fa-solid fa-border-all w-6 text-center text-lg"></i> Catálogo Completo
+                    </li>
+                    <li 
+                        className={`flex items-center gap-4 cursor-pointer p-3 rounded-xl transition-all ${currentView === 'library' ? 'bg-neon/10 text-neon shadow-[inset_3px_0_0_#39FF14]' : 'hover:bg-white/5 hover:text-white'}`}
+                        onClick={() => setCurrentView('library')}
+                    >
+                        <i className="fa-solid fa-book w-6 text-center text-lg"></i> Minha Biblioteca <span className="ml-auto bg-black/50 border border-white/10 px-2 py-0.5 rounded-full text-xs text-white">{libraryGames.length}</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div className="mt-2">
+                <div className="text-xs font-bold text-gray-500 mb-4 tracking-[0.2em] uppercase">Instalados Rápidos</div>
+                <ul className="flex flex-col gap-2 text-sm text-gray-300">
+                    {libraryGames.length === 0 ? (
+                        <li className="text-gray-600 italic p-3">Nenhum jogo instalado.</li>
+                    ) : (
+                        libraryGames.map(game => (
+                            <li 
+                                key={game.id} 
+                                onClick={() => {
+                                    onSelectGame(game);
+                                    setCurrentView('home');
+                                }}
+                                className={`flex items-center gap-4 cursor-pointer transition-all p-2.5 rounded-xl ${selectedGame?.id === game.id && currentView === 'home' ? 'bg-white/10 text-white shadow-[inset_3px_0_0_#39FF14]' : 'hover:bg-white/5 hover:text-white'}`}
+                            >
+                                <img src={game.cover} alt={game.title} className="w-8 h-10 rounded shadow-md object-cover" />
+                                <span className="truncate font-medium">{game.title}</span>
+                            </li>
+                        ))
+                    )}
+                </ul>
+            </div>
+        </aside>
+    );
+};
+
+const Wishlist = ({ games, onSelectGame, selectedGame, setCurrentView }) => (
+    <aside className="flex flex-col px-2 h-full">
+        <h3 className="font-display text-sm font-bold tracking-[0.2em] mb-5 mt-2 text-gray-400">LISTA DE DESEJOS</h3>
+        <div className="flex flex-col gap-3 flex-grow overflow-y-auto pr-3 pb-4">
+            {games.length === 0 ? (
+                <div className="text-gray-500 text-sm italic">Nenhum jogo encontrado.</div>
+            ) : (
+                games.map(game => (
+                    <div 
+                        key={game.id}
+                        onClick={() => {
+                            onSelectGame(game);
+                            setCurrentView('home');
+                        }}
+                        className={`wishlist-card flex items-center gap-4 bg-white/5 rounded-xl p-2.5 cursor-pointer border border-transparent ${selectedGame?.id === game.id ? 'border-neon bg-neon/10 shadow-[0_0_20px_rgba(57,255,20,0.15)]' : 'hover:border-neon/50 hover:bg-white/10'} transition-all duration-300`}
+                    >
+                        <img src={game.cover} alt={game.title} className="w-16 h-20 rounded-lg shadow-lg object-cover" />
+                        <div className="flex-grow">
+                            <h4 className="text-sm font-bold text-white mb-1 leading-tight">{game.title}</h4>
+                            <p className="text-xs text-neon font-display tracking-wider font-semibold">{game.price}</p>
+                        </div>
+                    </div>
+                ))
+            )}
+        </div>
+    </aside>
+);
+
+const MainBanner = ({ game, isOwned, onPurchase, isInstalling }) => {
+    if (!game) return <div className="flex items-center justify-center h-full border-2 border-dashed border-white/10 rounded-2xl"><p className="text-gray-500 font-display">Selecione um jogo</p></div>;
+
+    return (
+        <div className="relative w-full h-full rounded-2xl overflow-hidden shadow-2xl group transition-all">
+            <img 
+                src={game.banner} 
+                alt={game.title} 
+                className="w-full h-full object-cover transition-transform duration-[10s] ease-out group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent flex flex-col justify-end p-12">
+                <div className="flex justify-between items-end">
+                    <div className="transform translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
+                        <span className="inline-block bg-neon text-black font-display font-bold text-xs tracking-widest px-3 py-1 rounded-full mb-4 shadow-[0_0_15px_rgba(57,255,20,0.5)]">
+                            {game.status}
+                        </span>
+                        <h1 className="font-display text-5xl font-bold tracking-wider text-white drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)]">{game.title}</h1>
+                    </div>
+                    
+                    <button 
+                        onClick={onPurchase}
+                        disabled={isInstalling}
+                        className={`font-display text-2xl font-bold px-10 py-4 rounded-xl transition-all ${
+                            isInstalling 
+                            ? 'bg-gray-800 text-gray-400 cursor-not-allowed border border-white/10' 
+                            : isOwned 
+                                ? 'bg-white/10 text-white border border-white/20 hover:bg-white/20 hover:scale-105 backdrop-blur-md shadow-lg' 
+                                : 'bg-neon text-black border border-neon hover:bg-[#4aff29] hover:scale-105 shadow-[0_0_20px_rgba(57,255,20,0.4)] hover:shadow-[0_0_30px_rgba(57,255,20,0.7)]'
+                        }`}
+                    >
+                        {isInstalling ? 'INSTALANDO...' : (isOwned ? 'JOGAR' : 'COMPRAR AGORA')}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const GridView = ({ title, games, library, onSelectGame, setCurrentView }) => {
+    return (
+        <div className="h-full w-full overflow-y-auto p-8 flex flex-col">
+            <div className="flex items-center gap-4 mb-8 pb-4 border-b border-white/10">
+                <h2 className="neon-text font-display text-3xl tracking-widest font-bold">{title}</h2>
+                <span className="bg-white/10 text-white font-display text-sm px-3 py-1 rounded-full">{games.length} JOGOS</span>
+            </div>
+            
+            {games.length === 0 ? (
+                <div className="flex flex-col items-center justify-center flex-grow text-gray-500 opacity-50">
+                    <i className="fa-solid fa-ghost text-6xl mb-4"></i>
+                    <p className="font-display tracking-widest">NENHUM JOGO ENCONTRADO AQUI</p>
+                </div>
+            ) : (
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 pb-10">
+                    {games.map(game => {
+                        const isOwned = library.includes(game.id);
+                        return (
+                            <div 
+                                key={game.id} 
+                                className="grid-card group flex flex-col"
+                                onClick={() => {
+                                    onSelectGame(game);
+                                    setCurrentView('home');
+                                }}
+                            >
+                                <div className="relative overflow-hidden rounded-lg mb-4 shadow-lg w-full aspect-[3/4]">
+                                    <img src={game.cover} alt={game.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                                    {isOwned && (
+                                        <div className="absolute top-2 right-2 bg-neon text-black text-xs font-bold px-2 py-1 rounded flex items-center gap-1 shadow-lg">
+                                            <i className="fa-solid fa-check"></i>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="flex flex-col flex-grow">
+                                    <h4 className="text-white font-bold text-sm mb-1 leading-tight">{game.title}</h4>
+                                    <p className="text-xs font-display text-gray-400 mt-auto">{isOwned ? 'Na Biblioteca' : <span className="text-neon">{game.price}</span>}</p>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+};
+
+const SuccessModal = ({ show, onClose, gameTitle }) => {
+    if (!show) return null;
+    
+    return (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center animate-[fadeIn_0.3s_ease-out]">
+            <div className="bg-gradient-to-b from-[#1a1a24] to-[#0a0a0f] border border-neon/30 p-10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_30px_rgba(57,255,20,0.15)] max-w-md w-full text-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-1 bg-neon"></div>
+                <i className="fa-solid fa-circle-check text-6xl text-neon mb-6 drop-shadow-[0_0_10px_rgba(57,255,20,0.5)]"></i>
+                <h2 className="font-display text-3xl font-bold text-white mb-3">SUCESSO!</h2>
+                <p className="text-gray-400 mb-8 text-sm">A licença de <strong className="text-white">{gameTitle}</strong> foi vinculada à sua conta e está pronta para uso.</p>
+                <button 
+                    onClick={onClose}
+                    className="bg-neon text-black font-display font-bold py-3.5 px-8 rounded-xl hover:bg-[#4aff29] transition-all w-full shadow-[0_0_15px_rgba(57,255,20,0.4)] hover:shadow-[0_0_25px_rgba(57,255,20,0.6)] hover:-translate-y-1"
+                >
+                    INICIAR DOWNLOAD
+                </button>
+            </div>
+        </div>
+    );
+};
+
+const ProgressBar = ({ progress, isActive, gameTitle }) => {
+    return (
+        <div className="glass-panel p-4 rounded-2xl flex items-center gap-6 h-[80px]">
+            {/* Status Icon */}
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${isActive ? 'bg-neon/20 shadow-[0_0_15px_rgba(57,255,20,0.3)] animate-pulse-slow' : 'bg-white/5 border border-white/10'}`}>
+                <i className={`fa-solid ${isActive ? 'fa-cloud-arrow-down text-neon text-xl' : 'fa-check text-gray-500 text-xl'}`}></i>
+            </div>
+
+            {/* Track & Details */}
+            <div className="flex-grow flex flex-col justify-center h-full gap-2">
+                <div className="flex justify-between items-center font-display font-bold text-sm tracking-wider">
+                    {isActive ? (
+                        <>
+                            <span className="text-white flex items-center gap-2">
+                                <span className="w-2 h-2 rounded-full bg-neon animate-ping"></span>
+                                INSTALANDO: <span className="text-neon">{gameTitle}</span>
+                            </span>
+                            <span className="text-neon drop-shadow-md bg-neon/10 px-2 py-0.5 rounded text-xs">{Math.floor(progress)}%</span>
+                        </>
+                    ) : (
+                        <span className="text-gray-500">TODOS OS SISTEMAS OPERACIONAIS ATUALIZADOS</span>
+                    )}
+                </div>
+                
+                {/* The Bar */}
+                <div className="download-track w-full h-3">
+                    <div 
+                        className="download-fill h-full"
+                        style={{ width: isActive ? `${progress}%` : '100%', opacity: isActive ? 1 : 0.1 }}
+                    ></div>
+                </div>
+            </div>
+
+            {/* Network Speed (Fake) */}
+            {isActive && (
+                <div className="shrink-0 text-right font-display pl-4 border-l border-white/10">
+                    <div className="text-xs text-gray-400">VELOCIDADE</div>
+                    <div className="text-sm font-bold text-white">45.2 <span className="text-neon text-xs">MB/s</span></div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+// --- Main App ---
+const App = () => {
+    const [library, setLibrary] = useState(() => {
+        const saved = localStorage.getItem('gameLauncherLibraryReact');
+        return saved ? JSON.parse(saved) : ['forza']; 
+    });
+    const [selectedGame, setSelectedGame] = useState(gamesDatabase[0]);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [currentView, setCurrentView] = useState('home'); 
+    
+    const [showModal, setShowModal] = useState(false);
+    const [installingGame, setInstallingGame] = useState(null);
+    const [progress, setProgress] = useState(0);
+
+    useEffect(() => {
+        localStorage.setItem('gameLauncherLibraryReact', JSON.stringify(library));
+    }, [library]);
+
+    const filteredGames = useMemo(() => {
+        return gamesDatabase.filter(game => 
+            game.title.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+    }, [searchQuery]);
+
+    const handlePurchase = () => {
+        if (library.includes(selectedGame.id)) {
+            alert(`Iniciando ${selectedGame.title}...`);
+            return;
+        }
+        setShowModal(true);
+    };
+
+    const handleStartInstall = () => {
+        setShowModal(false);
+        setLibrary([...library, selectedGame.id]);
+        setInstallingGame(selectedGame);
+        setProgress(0);
+        
+        let currentProgress = 0;
+        const interval = setInterval(() => {
+            const increment = Math.random() * 2 + 0.5; // Slower, smoother install for the new bar
+            currentProgress += increment;
+            
+            if (currentProgress >= 100) {
+                currentProgress = 100;
+                clearInterval(interval);
+                setTimeout(() => setInstallingGame(null), 1500); 
+            }
+            
+            setProgress(currentProgress);
+        }, 100);
+    };
+
+    const renderCenterView = () => {
+        if (currentView === 'home') {
+            return (
+                <MainBanner 
+                    game={selectedGame} 
+                    isOwned={library.includes(selectedGame?.id)}
+                    onPurchase={handlePurchase}
+                    isInstalling={installingGame?.id === selectedGame?.id}
+                />
+            );
+        } else if (currentView === 'catalog') {
+            return (
+                <GridView 
+                    title="CATÁLOGO COMPLETO"
+                    games={filteredGames}
+                    library={library}
+                    onSelectGame={setSelectedGame}
+                    setCurrentView={setCurrentView}
+                />
+            );
+        } else if (currentView === 'library') {
+            const libraryGamesList = filteredGames.filter(g => library.includes(g.id));
+            return (
+                <GridView 
+                    title="MINHA BIBLIOTECA"
+                    games={libraryGamesList}
+                    library={library}
+                    onSelectGame={setSelectedGame}
+                    setCurrentView={setCurrentView}
+                />
+            );
+        }
+    };
+
+    return (
+        <div className="h-full flex flex-col relative z-0">
+            {/* Dynamic blurred background based on selected game */}
+            <div 
+                className="app-bg" 
+                style={{ backgroundImage: `url(${selectedGame?.banner || gamesDatabase[0].banner})` }}
+            ></div>
+            
+            <Header searchQuery={searchQuery} setSearchQuery={setSearchQuery} setCurrentView={setCurrentView} />
+            
+            <main className="flex-grow flex gap-6 p-6 min-h-0 z-10">
+                <div className="w-[280px] flex-shrink-0">
+                    <Sidebar 
+                        library={library} 
+                        onSelectGame={setSelectedGame} 
+                        selectedGame={selectedGame}
+                        currentView={currentView}
+                        setCurrentView={setCurrentView}
+                    />
+                </div>
+                
+                <div className="flex-grow glass-panel rounded-2xl flex items-center justify-center overflow-hidden">
+                    {renderCenterView()}
+                </div>
+                
+                <div className="w-[320px] flex-shrink-0 glass-panel rounded-2xl py-4 px-2 flex flex-col">
+                    <Wishlist 
+                        games={filteredGames} 
+                        onSelectGame={setSelectedGame}
+                        selectedGame={selectedGame}
+                        setCurrentView={setCurrentView}
+                    />
+                    <div className="px-3 mt-auto pt-4 border-t border-white/5">
+                        <button className="w-full bg-white/5 text-white border border-white/10 hover:border-neon/50 font-display font-bold text-sm tracking-widest p-4 rounded-xl transition-all hover:bg-white/10 hover:shadow-[0_0_15px_rgba(57,255,20,0.2)] hover:-translate-y-1">
+                            <i className="fa-solid fa-trophy text-neon mr-2"></i> CONQUISTAS
+                        </button>
+                    </div>
+                </div>
+            </main>
+            
+            {/* NEW PROGRESS BAR AREA */}
+            <footer className="shrink-0 px-6 pb-6 z-10 w-full max-w-5xl mx-auto">
+                <ProgressBar 
+                    progress={progress} 
+                    isActive={!!installingGame} 
+                    gameTitle={installingGame?.title}
+                />
+            </footer>
+
+            <SuccessModal 
+                show={showModal} 
+                onClose={handleStartInstall} 
+                gameTitle={selectedGame?.title}
+            />
+        </div>
+    );
+};
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+    </script>
+</body>
+</html>
